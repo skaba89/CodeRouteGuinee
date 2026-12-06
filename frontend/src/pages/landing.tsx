@@ -1,224 +1,83 @@
-/**
- * Page d'accueil publique — visible sans connexion.
- * Présente la plateforme nationale, le parcours candidat, les catégories,
- * avec accès Connexion / Inscription.
- */
-
-const GuineaFlag = () => (
-  <svg width="34" height="23" viewBox="0 0 3 2" style={{ borderRadius: 3, boxShadow: '0 1px 4px rgba(0,0,0,.25)' }}>
-    <rect width="1" height="2" x="0" fill="#CE1126" />
-    <rect width="1" height="2" x="1" fill="#FCD116" />
-    <rect width="1" height="2" x="2" fill="#009460" />
-  </svg>
-);
+import './landing-dsig.css';
 
 const STEPS = [
-  {
-    n: '1', t: 'Créez votre compte',
-    d: "Inscription gratuite en ligne avec votre numéro d'identité (NNI ou passeport). Vous recevez immédiatement votre référence officielle GN-CODE.",
-  },
-  {
-    n: '2', t: 'Réservez votre créneau',
-    d: "Choisissez votre centre d'examen parmi les 135 centres agréés et sélectionnez un créneau selon les places disponibles.",
-  },
-  {
-    n: '3', t: 'Présentez-vous au centre',
-    d: "Le jour J, présentez votre référence et votre code de vérification à l'agent DNTT. Le paiement s'effectue au centre (phase pilote).",
-  },
-  {
-    n: '4', t: "Passez l'examen",
-    d: "40 questions officielles sur ordinateur ou tablette. Résultat immédiat et certificat vérifiable en ligne.",
-  },
+  ['01', 'Créez votre compte', "Renseignez votre identité et accédez à votre dossier candidat."],
+  ['02', 'Préparez votre rendez-vous', "Consultez les centres et créneaux disponibles dans votre espace."],
+  ['03', 'Présentez-vous au centre', "Munissez-vous de votre convocation et suivez les consignes communiquées."],
+  ['04', 'Suivez votre résultat', "Consultez votre résultat et votre attestation lorsque ceux-ci sont disponibles."],
 ];
-
-const CATEGORIES = [
-  { c: 'A', l: 'Moto' },
-  { c: 'B', l: 'Voiture' },
-  { c: 'C', l: 'Poids lourd' },
-  { c: 'D', l: 'Transport en commun' },
-  { c: 'E', l: 'Remorque' },
-];
-
-const STATS = [
-  { v: '135', l: "Centres d'examen agréés" },
-  { v: '200', l: 'Questions officielles DNTT' },
-  { v: '40', l: 'Questions par épreuve' },
-  { v: '35', l: 'Candidats max par session' },
+const CATEGORIES = [['A','Moto'],['B','Voiture'],['C','Poids lourd'],['D','Transport en commun'],['E','Remorque']];
+const FEATURES = [
+  ['Formation', 'Cours, questions illustrées et examens blancs.'],
+  ['Réservation', 'Suivi du dossier et des rendez-vous.'],
+  ['Accessibilité', 'Parcours numérique adapté aux différents appareils.'],
 ];
 
 export function LandingPage() {
-  const go = (hash: string) => () => { window.location.hash = hash; };
-
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
-      {/* ── Topbar publique ── */}
-      <header style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        padding: '14px 28px', background: 'var(--navy)',
-        borderBottom: '3px solid transparent',
-        borderImage: 'linear-gradient(90deg, #CE1126 33%, #FCD116 33% 66%, #009460 66%) 1',
-        position: 'sticky', top: 0, zIndex: 50,
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div className="brand-logo" style={{ width: 40, height: 40, fontSize: 15 }}>CR</div>
-          <div>
-            <div style={{ color: '#fff', fontWeight: 700, fontSize: 15, letterSpacing: '-.01em' }}>CodeRoute Guinée</div>
-            <div style={{ color: 'rgba(255,255,255,.55)', fontSize: 10, letterSpacing: '.12em', textTransform: 'uppercase' }}>Plateforme DNTT</div>
+    <div className="cr-dsig-public">
+      <a className="cr-dsig-skip" href="#cr-dsig-main" onClick={(event) => {
+        event.preventDefault();
+        document.getElementById('cr-dsig-main')?.focus();
+      }}>Aller au contenu</a>
+      <header className="cr-dsig-header">
+        <div className="cr-dsig-wrap cr-dsig-nav">
+          <div className="cr-dsig-brand">
+            <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true">
+              <rect width="48" height="48" rx="12" fill="#087F5B"/>
+              <path d="M10 40 20 8h8l10 32H27l-3-17-3 17Z" fill="#fff"/>
+              <path d="M24 28v5m0 3v4" stroke="#E8BE63" strokeWidth="2"/>
+            </svg>
+            <div><strong>CodeRoute Guinée</strong><small>Une solution DSIG Consulting</small></div>
           </div>
+          <nav aria-label="Accès au portail" className="cr-dsig-actions">
+            <a className="cr-dsig-button cr-dsig-outline" href="#/login">Connexion</a>
+            <a className="cr-dsig-button cr-dsig-primary" href="#/register">Créer un compte</a>
+          </nav>
         </div>
-        <nav style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <button onClick={go('#/login')} style={{
-            background: 'transparent', border: '1.5px solid rgba(255,255,255,.35)',
-            color: '#fff', padding: '9px 18px', borderRadius: 10, fontSize: 13,
-            fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-ui)',
-          }}>
-            Connexion
-          </button>
-          <button onClick={go('#/register')} style={{
-            background: 'var(--guinea-green)', border: 'none', color: '#fff',
-            padding: '9px 18px', borderRadius: 10, fontSize: 13, fontWeight: 700,
-            cursor: 'pointer', fontFamily: 'var(--font-ui)',
-          }}>
-            Créer un compte
-          </button>
-        </nav>
       </header>
-
-      <main style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 22px 60px' }}>
-        {/* ── Hero ── */}
-        <section className="dash-hero" style={{ padding: '44px 40px', marginBottom: 26 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 24, flexWrap: 'wrap' }}>
-            <div style={{ maxWidth: 620 }}>
-              <span className="eyebrow">République de Guinée — Ministère des Transports</span>
-              <h1 style={{ fontSize: 'clamp(26px, 4vw, 38px)', lineHeight: 1.15 }}>
-                L'examen officiel du code de la route, désormais en ligne
-              </h1>
-              <p style={{ marginTop: 12, fontSize: 15, maxWidth: 540 }}>
-                Inscrivez-vous, réservez votre créneau dans l'un des 135 centres agréés
-                et passez l'épreuve théorique dans des conditions transparentes et équitables,
-                partout sur le territoire national.
-              </p>
-              <div style={{ display: 'flex', gap: 12, marginTop: 24, flexWrap: 'wrap' }}>
-                <button className="btn-success" style={{ minHeight: 46, padding: '0 26px', fontSize: 14 }}
-                  onClick={go('#/register')}>
-                  Créer mon compte candidat →
-                </button>
-                <button onClick={go('#/login')} style={{
-                  background: 'rgba(255,255,255,.1)', border: '1.5px solid rgba(255,255,255,.3)',
-                  color: '#fff', padding: '0 22px', minHeight: 46, borderRadius: 10,
-                  fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-ui)',
-                }}>
-                  J'ai déjà un compte
-                </button>
-              </div>
-            </div>
-            <div style={{ textAlign: 'center' }}>
-              <GuineaFlag />
-              <div className="dash-hero-label" style={{ marginTop: 8 }}>République<br/>de Guinée</div>
+      <main id="cr-dsig-main" tabIndex={-1} className="cr-dsig-wrap">
+        <section className="cr-dsig-hero" aria-labelledby="cr-dsig-title">
+          <div className="cr-dsig-hero-copy">
+            <span className="cr-dsig-kicker">Mobilité · Formation · Guinée</span>
+            <h1 id="cr-dsig-title">Votre avenir commence sur la route.</h1>
+            <p>Préparez votre permis de conduire et découvrez un parcours numérique conçu pour les candidats, les auto-écoles et les centres d’examen en Guinée.</p>
+            <div className="cr-dsig-actions">
+              <a className="cr-dsig-button cr-dsig-primary" href="#/register">Créer mon compte candidat</a>
+              <a className="cr-dsig-button cr-dsig-outline" href="#/login">J’ai déjà un compte</a>
             </div>
           </div>
-        </section>
-
-        {/* ── Chiffres ── */}
-        <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14, marginBottom: 34 }}>
-          {STATS.map(s => (
-            <div key={s.l} className="card" style={{ textAlign: 'center', padding: '22px 14px' }}>
-              <div style={{ fontSize: 32, fontWeight: 800, color: 'var(--guinea-green)', fontFamily: 'var(--font-serif)' }}>{s.v}</div>
-              <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>{s.l}</div>
-            </div>
-          ))}
-        </section>
-
-        {/* ── Comment ça marche ── */}
-        <section style={{ marginBottom: 36 }}>
-          <span className="eyebrow dark" style={{ color: 'var(--guinea-green)' }}>Parcours candidat</span>
-          <h2 style={{ fontSize: 24, marginTop: 4, marginBottom: 18 }}>Comment ça marche</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 14 }}>
-            {STEPS.map(s => (
-              <div key={s.n} className="card" style={{ padding: '20px 18px' }}>
-                <div style={{
-                  width: 34, height: 34, borderRadius: 10, background: 'var(--navy)',
-                  color: 'var(--guinea-gold)', display: 'flex', alignItems: 'center',
-                  justifyContent: 'center', fontWeight: 800, fontSize: 15, marginBottom: 12,
-                }}>{s.n}</div>
-                <h3 style={{ fontSize: 15, marginBottom: 6 }}>{s.t}</h3>
-                <p style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.55 }}>{s.d}</p>
-              </div>
-            ))}
+          <div className="cr-dsig-hero-photo">
+            <img src="/media/exam/guinea/realistic/route-coyah.webp" alt="Route de Coyah en Guinée" width="1280" height="720" />
+            <small>Route de Coyah · Sayd224 · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · image recadrée et optimisée · <a href="https://commons.wikimedia.org/wiki/File:Route_de_coyah.jpg">Source</a></small>
           </div>
         </section>
-
-        {/* ── Catégories ── */}
-        <section style={{ marginBottom: 36 }}>
-          <span className="eyebrow dark" style={{ color: 'var(--guinea-green)' }}>Permis de conduire</span>
-          <h2 style={{ fontSize: 24, marginTop: 4, marginBottom: 18 }}>Catégories disponibles</h2>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            {CATEGORIES.map(cat => (
-              <div key={cat.c} className="card" style={{
-                display: 'flex', alignItems: 'center', gap: 12, padding: '14px 20px', flex: '1 1 160px',
-              }}>
-                <div style={{
-                  width: 40, height: 40, borderRadius: 10, background: 'var(--guinea-green)',
-                  color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontWeight: 800, fontSize: 17, fontFamily: 'var(--font-serif)',
-                }}>{cat.c}</div>
-                <div style={{ fontSize: 14, fontWeight: 600 }}>{cat.l}</div>
-              </div>
-            ))}
+        <aside className="cr-dsig-notice" aria-label="Statut du service">
+          <strong>Plateforme en préparation institutionnelle.</strong> Les données de démonstration et les paramètres provisoires ne constituent pas une homologation de la DNTT. Les conditions officielles seront communiquées après validation.
+        </aside>
+        <section className="cr-dsig-features" aria-label="Fonctionnalités">
+          {FEATURES.map(([title, description]) => <article className="cr-dsig-card" key={title}><h2>{title}</h2><p>{description}</p></article>)}
+        </section>
+        <section className="cr-dsig-section" aria-labelledby="cr-dsig-steps">
+          <span className="cr-dsig-label">Parcours candidat</span>
+          <h2 id="cr-dsig-steps">Comment ça marche</h2>
+          <ol className="cr-dsig-steps">
+            {STEPS.map(([number, title, description]) => <li className="cr-dsig-card" key={number}><span className="cr-dsig-number" aria-hidden="true">{number}</span><h3>{title}</h3><p>{description}</p></li>)}
+          </ol>
+        </section>
+        <section className="cr-dsig-section" aria-labelledby="cr-dsig-categories">
+          <h2 id="cr-dsig-categories">Catégories de permis</h2>
+          <div className="cr-dsig-categories">
+            {CATEGORIES.map(([code, label]) => <div className="cr-dsig-card" key={code}><span className="cr-dsig-number">{code}</span><strong>{label}</strong></div>)}
           </div>
         </section>
-
-        {/* ── Auto-écoles + entraînement ── */}
-        <section className="g2" style={{ gap: 14, marginBottom: 36 }}>
-          <div className="card" style={{ padding: '24px 22px' }}>
-            <h3 style={{ fontSize: 17, marginBottom: 8 }}>Vous êtes une auto-école ?</h3>
-            <p style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 14 }}>
-              Inscrivez vos élèves en quelques clics, suivez leurs références officielles
-              et leurs résultats depuis votre portail dédié. Contactez la DNTT pour
-              l'ouverture de votre compte partenaire.
-            </p>
-            <button className="secondary-button btn-sm" onClick={go('#/login')}>
-              Accès partenaires →
-            </button>
-          </div>
-          <div className="card" style={{ padding: '24px 22px' }}>
-            <h3 style={{ fontSize: 17, marginBottom: 8 }}>Entraînez-vous avant l'examen</h3>
-            <p style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.6, marginBottom: 14 }}>
-              Une fois votre compte créé, accédez gratuitement au module d'entraînement :
-              questions officielles illustrées, cours par thème et examens blancs
-              dans les conditions réelles de l'épreuve.
-            </p>
-            <button className="btn-primary btn-sm" onClick={go('#/register')}>
-              Commencer gratuitement →
-            </button>
-          </div>
+        <section className="cr-dsig-features cr-dsig-section" aria-label="Services complémentaires">
+          <article className="cr-dsig-card"><h2>Vous êtes une auto-école ?</h2><p>Accédez à votre portail partenaire pour suivre vos élèves et leurs résultats.</p><a className="cr-dsig-button cr-dsig-primary" href="#/login">Accès partenaires</a></article>
+          <article className="cr-dsig-card"><h2>Entraînez-vous avant l’examen</h2><p>Découvrez le module d’entraînement, distinct de la banque officielle.</p><a className="cr-dsig-button cr-dsig-primary" href="#/register">Commencer l’entraînement</a></article>
         </section>
-
-        {/* ── Bandeau final ── */}
-        <section className="dash-hero" style={{ padding: '34px 36px', textAlign: 'center' }}>
-          <h2 style={{ fontSize: 22, color: '#fff' }}>Prêt à passer votre code ?</h2>
-          <p style={{ marginTop: 8, fontSize: 14 }}>
-            L'inscription prend moins de deux minutes. Munissez-vous de votre NNI ou passeport.
-          </p>
-          <button className="btn-success" style={{ minHeight: 46, padding: '0 30px', fontSize: 14, marginTop: 18 }}
-            onClick={go('#/register')}>
-            Créer mon compte candidat →
-          </button>
-        </section>
+        <section className="cr-dsig-final"><h2>Prêt à préparer votre code ?</h2><a className="cr-dsig-button cr-dsig-primary" href="#/register">Créer mon compte candidat</a></section>
       </main>
-
-      {/* ── Footer ── */}
-      <footer style={{
-        background: 'var(--navy)', color: 'rgba(255,255,255,.6)', padding: '26px 28px',
-        fontSize: 12, textAlign: 'center',
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-          <GuineaFlag />
-          <strong style={{ color: '#fff', fontSize: 13 }}>CodeRoute Guinée</strong>
-        </div>
-        Direction Nationale des Transports Terrestres — République de Guinée
-        <br />Plateforme officielle de l'examen théorique du permis de conduire
-      </footer>
+      <footer className="cr-dsig-footer"><strong>CodeRoute Guinée</strong><span>Conception et édition : DSIG Consulting — DataSphere Innovation Guinée</span></footer>
     </div>
   );
 }
