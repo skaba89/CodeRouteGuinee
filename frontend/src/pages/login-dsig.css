@@ -1,0 +1,13 @@
+/* Présentation uniquement : aucune modification des mécanismes de connexion. */
+.cr-dsig-login .login-visual { background: linear-gradient(155deg,#101827 0%,#123b35 100%); color:#fff; }
+.cr-dsig-login .login-visual-title { color:#fff; }
+.cr-dsig-login .login-visual-sub { color:#e2e8f0; }
+.cr-dsig-login .login-visual-flags { color:#e2e8f0; }
+.cr-dsig-login .login-card { border:1px solid var(--border); border-radius:20px; box-shadow:0 12px 40px #10182715; }
+.cr-dsig-login .login-logo { background:#087f5b; color:#fff; }
+.cr-dsig-login .login-form button[type=submit] { background:#087f5b; color:#fff; }
+.cr-dsig-login .login-form button[type=button] { min-width:32px; min-height:32px !important; }
+.cr-dsig-login :focus-visible { outline:3px solid #c8930a; outline-offset:3px; }
+.cr-dsig-login-home { display:inline-block; margin-bottom:18px; color:var(--ink); text-decoration:underline; }
+.cr-dsig-login .login-secure-badge { line-height:1.5; }
+@media(max-width:480px) { .cr-dsig-login .login-form-panel { min-width:0; } .cr-dsig-login .login-card { max-width:100%; } }
