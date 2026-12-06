@@ -1,3 +1,4 @@
+import './center-dsig.css';
 // CenterPage — CodeRoute Guinée
 import { type FormEvent, useEffect, useRef, useCallback, useState } from 'react';
 import { AudioModeBanner, LocaleAudioSwitcher, PlayButton, AudioToggle } from '../components/AudioButton';
@@ -175,11 +176,12 @@ export function CenterPage() {
 
   return (
     <section className="screen" role="main" aria-label="Contenu principal">
-      <div className="page-header">
-        <span className="eyebrow">Espace centre</span>
+      <header className="page-header cr-dsig-center-header">
+        <div><span className="eyebrow">Espace centre</span>
         <h1>Gestion des examens</h1>
-        <p>Validez les entrées, démarrez les examens et gérez les incidents.</p>
-      </div>
+        <p>Validez les entrées, démarrez les examens et gérez les incidents.</p></div>
+        <div className="cr-dsig-center-header-signature">CodeRoute Guinée <span>DSIG Consulting</span></div>
+      </header>
 
       {!canAct && (
         <div className="alert aw" style={{ marginBottom: 20 }}>
