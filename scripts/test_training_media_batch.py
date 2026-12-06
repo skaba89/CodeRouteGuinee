@@ -31,3 +31,11 @@ class BatchTests(unittest.TestCase):
     def test_success(self, validate):
         with patch("training_media_batch.audit", return_value=self.report), patch("training_media_batch.assess", return_value={"status":"PASS","lufs":-19}):
             self.assertEqual(qualify(self.doc, Path("."), "probe", "decode")["status"], "PASS")
+
+    @patch("training_media_batch.validate", return_value=[])
+    def test_undeclared_media_fails(self, validate):
+        self.report["entries"].append({"path":"undeclared.mp4","status":"PASS","sha256":"b"*64,"streams":[{"codec_type":"video"}]})
+        with patch("training_media_batch.audit", return_value=self.report), patch("training_media_batch.assess", return_value={"status":"PASS"}):
+            report = qualify(self.doc, Path("."), "probe", "decode")
+            self.assertEqual(report["status"], "FAIL")
+            self.assertIn("undeclared_media:undeclared.mp4", report["errors"])
