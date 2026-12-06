@@ -117,8 +117,8 @@ export function DrivingSchoolPage() {
 
       {isSchool && <SchoolCandidatesPanel />}
 
-      <section aria-label="Exemples pédagogiques fictifs">
-      <div className="alert aw" role="note">Données de démonstration — les indicateurs, élèves et sessions ci-dessous sont fictifs, même lorsque vous êtes connecté. Ils ne représentent pas les résultats réels de votre établissement. Les seuils affichés sont illustratifs.</div>
+      {!isSchool && <section aria-label="Exemples pédagogiques fictifs">
+      <div className="alert aw" role="note">Données de démonstration — les indicateurs, élèves et sessions ci-dessous sont fictifs, Ils ne représentent pas les résultats réels de votre établissement. Les seuils affichés sont illustratifs.</div>
       {/* Stats */}
       <div className="stats-grid">
         <div className="stat-card s-blue">
@@ -248,7 +248,7 @@ export function DrivingSchoolPage() {
           </div>
         </div>
       </div>
-      </section>
+      </section>}
     </section>
   );
 }
@@ -262,7 +262,8 @@ export function DrivingSchoolPage() {
 // ── Inscription et suivi des candidats de l'auto-école ────────────────────
 function SchoolCandidatesPanel() {
   const [items, setItems] = useState<SchoolCandidateItem[]>([]);
-  const [total, setTotal] = useState(0);
+  const [total, setTotal] = useState<number | null>(null);
+  const [listStatus, setListStatus] = useState<"loading" | "ready" | "error">("loading");
   const [form, setForm] = useState({
     first_name: '', last_name: '', phone: '', identity_number: '',
     permit_category: 'B', email: '', password: '',
@@ -274,9 +275,10 @@ function SchoolCandidatesPanel() {
     setForm(f => ({ ...f, [k]: e.target.value }));
 
   const load = () => {
+    setListStatus("loading");
     getMySchoolCandidates()
-      .then(r => { setItems(r.items); setTotal(r.total); })
-      .catch(() => undefined);
+      .then(r => { setItems(r.items); setTotal(r.total); setListStatus("ready"); })
+      .catch(() => { setItems([]); setTotal(null); setListStatus("error"); });
   };
   useEffect(load, []);
 
@@ -352,10 +354,10 @@ function SchoolCandidatesPanel() {
 
       <div className="card">
         <div className="card-header">
-          <span className="card-title">Mes candidats ({total})</span>
+          <span className="card-title">Mes candidats{listStatus === "ready" ? ` (${total})` : ""}</span>
           <button className="btn-sm btn-outline" onClick={load}>Actualiser</button>
         </div>
-        {items.length === 0 ? (
+        {listStatus === "loading" ? <p role="status">Chargement des candidats…</p> : listStatus === "error" ? <p role="alert">Impossible de charger les candidats. Réessayez avec Actualiser.</p> : items.length === 0 ? (
           <p style={{ color: 'var(--muted)', fontSize: 13 }}>Aucun candidat inscrit pour le moment.</p>
         ) : (
           <div className="table-wrap">
