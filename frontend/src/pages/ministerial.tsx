@@ -1,3 +1,4 @@
+import './ministerial-dsig.css';
 // MinisterialPage — CodeRoute Guinée
 import { type FormEvent, useEffect, useRef, useCallback, useState } from 'react';
 import { AudioModeBanner, LocaleAudioSwitcher, PlayButton, AudioToggle } from '../components/AudioButton';
@@ -217,11 +218,14 @@ export function MinisterialPage() {
 
   return (
     <section className="screen" role="main" aria-label="Contenu principal">
-      <div className="page-header">
-        <span className="eyebrow">Portail ministériel</span>
-        <h1>Tableau de bord national — DNTT</h1>
-        <p>Pilotage stratégique de la plateforme nationale d'examen du code de la route.</p>
-      </div>
+      <header className="page-header cr-dsig-national-header">
+        <div>
+          <span className="eyebrow">Portail ministériel</span>
+          <h1>Tableau de bord national — DNTT</h1>
+          <p>Pilotage stratégique de la plateforme nationale d'examen du code de la route.</p>
+        </div>
+        <div className="cr-dsig-national-signature">CodeRoute Guinée <span>DSIG Consulting</span></div>
+      </header>
 
       {!canAdmin && (
         <div className="alert aw"> Réservé aux administrateurs nationaux et super_admin.</div>
