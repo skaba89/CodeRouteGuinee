@@ -1,3 +1,4 @@
+import './driving-school-dsig.css';
 // DrivingSchoolPage — CodeRoute Guinée
 import { type FormEvent, useEffect, useRef, useCallback, useState } from 'react';
 import { AudioModeBanner, LocaleAudioSwitcher, PlayButton, AudioToggle } from '../components/AudioButton';
@@ -101,11 +102,12 @@ export function DrivingSchoolPage() {
 
   return (
     <section className="screen" role="main" aria-label="Contenu principal">
-      <div className="page-header">
-        <span className="eyebrow">Portail Auto-École</span>
+      <header className="page-header cr-dsig-school-header">
+        <div><span className="eyebrow">Portail Auto-École</span>
         <h1>Tableau de bord pédagogique</h1>
-        <p>Suivez les progrès de vos élèves et identifiez ceux qui ont besoin d'aide.</p>
-      </div>
+        <p>Suivez les progrès de vos élèves et identifiez ceux qui ont besoin d'aide.</p></div>
+        <div className="cr-dsig-school-header-signature">CodeRoute Guinée <span>DSIG Consulting</span></div>
+      </header>
 
       {!isSchool && (
         <div className="alert aw" style={{ marginBottom: 20 }}>
@@ -115,6 +117,8 @@ export function DrivingSchoolPage() {
 
       {isSchool && <SchoolCandidatesPanel />}
 
+      <section aria-label="Exemples pédagogiques fictifs">
+      <div className="alert aw" role="note">Données de démonstration — les indicateurs, élèves et sessions ci-dessous sont fictifs, même lorsque vous êtes connecté. Ils ne représentent pas les résultats réels de votre établissement. Les seuils affichés sont illustratifs.</div>
       {/* Stats */}
       <div className="stats-grid">
         <div className="stat-card s-blue">
@@ -244,6 +248,7 @@ export function DrivingSchoolPage() {
           </div>
         </div>
       </div>
+      </section>
     </section>
   );
 }

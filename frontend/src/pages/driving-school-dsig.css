@@ -1,0 +1,7 @@
+/* Présentation isolée du bandeau métier. */
+.cr-dsig-school-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:20px; padding:clamp(18px,3vw,32px); background:linear-gradient(125deg,#101827,#123e35); border-radius:18px; color:#fff; }
+.cr-dsig-school-header h1 { color:#fff; font-family:var(--font-ui); font-size:clamp(26px,4vw,36px); }
+.cr-dsig-school-header .eyebrow { color:#e8be63; }
+.cr-dsig-school-header p { color:#e2e8f0; max-width:65ch; }
+.cr-dsig-school-header-signature { color:#fff; font-weight:650; border-left:2px solid #e8be63; padding-left:14px; }
+.cr-dsig-school-header-signature span { display:block; font-size:12px; color:#cbd5e1; font-weight:500; }
