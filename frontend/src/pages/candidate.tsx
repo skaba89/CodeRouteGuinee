@@ -1,3 +1,4 @@
+import './candidate-dsig.css';
 import { type FormEvent, useEffect, useRef, useCallback, useState } from 'react';
 import { AudioModeBanner, LocaleAudioSwitcher, PlayButton, AudioToggle } from '../components/AudioButton';
 import {
@@ -157,11 +158,14 @@ export function CandidatePage() {
 
   return (
     <section className="screen" role="main" aria-label="Contenu principal">
-      <div className="page-header">
-        <span className="eyebrow">Espace candidat</span>
-        <h1>Mon dossier</h1>
-        <p>Suivez votre parcours, payez et téléchargez votre convocation.</p>
-      </div>
+      <header className="page-header cr-dsig-candidate-header">
+        <div>
+          <span className="eyebrow">Espace candidat</span>
+          <h1>Mon dossier</h1>
+          <p>Suivez votre parcours, payez et téléchargez votre convocation.</p>
+        </div>
+        <div className="cr-dsig-candidate-signature">CodeRoute Guinée <span>DSIG Consulting</span></div>
+      </header>
 
       {myBookings.length > 0 && (
         <div className="card" style={{ marginBottom: 20 }}>
