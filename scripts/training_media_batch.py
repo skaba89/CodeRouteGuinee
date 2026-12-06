@@ -16,6 +16,9 @@ def qualify(document, root, ffprobe, ffmpeg):
     decoded = {entry["path"]: entry for entry in report["entries"]}
     voices = []
     errors = []
+    declared = {Path(asset["path"]).as_posix() for asset in document["assets"]}
+    for path in sorted(set(decoded) - declared):
+        errors.append(f"undeclared_media:{path}")
     for asset in document["assets"]:
         path = Path(asset["path"]).as_posix()
         entry = decoded.get(path)
