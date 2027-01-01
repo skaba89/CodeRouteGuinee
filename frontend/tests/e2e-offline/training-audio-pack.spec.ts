@@ -236,7 +236,7 @@ test('en français, l’entraînement garde son comportement actuel', async ({ p
   await expect(panel(page)).toHaveCount(0);
 });
 
-test('limite connue : recharger la page hors ligne déconnecte, sans montrer l’entraînement', async ({ page, context }) => {
+test('recharger hors ligne garde la session sans montrer l’entraînement, puis reprend au retour du réseau', async ({ page, context }) => {
   publish();
   await open(page);
   await install(page);
@@ -244,8 +244,10 @@ test('limite connue : recharger la page hors ligne déconnecte, sans montrer l�
   await page.evaluate(() => navigator.serviceWorker.ready);
   await context.setOffline(true);
   await page.reload();
-  await page.waitForTimeout(1000);
+  await expect(page.getByRole('heading', { name: 'Pas de réseau' })).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
+  await context.setOffline(false);
+  await expect(panel(page)).toContainText('1 question(s) audio, version 1.', { timeout: 15_000 });
 });
 
 for (const width of [360, 390, 768, 1440]) {

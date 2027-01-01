@@ -18,9 +18,8 @@ Pack servi par le même site sous `/training-audio/<locale>/`, format : `OFFLINE
 
 1. **Aucune voix autorisée** pour les six langues à ce jour. Il n'existe aucun pack réel.
 2. **`nginx/nginx.prod.conf` contient `media-src 'none'`**, qui bloque tout son. Il faudra `media-src 'self' blob:`.
-3. **Recharger la page sans réseau déconnecte** : `App.tsx` traite une panne réseau comme une session
-   expirée. La séance en cours continue hors ligne, mais pas après un rechargement. Toucher à
-   l'authentification demande un lot séparé.
+3. **Recharger la page sans réseau interrompt l'entraînement** : la session est gardée, mais rien de
+   protégé ne s'affiche avant que le serveur ait confirmé l'identité. L'entraînement revient avec le réseau.
 4. Les questions doivent avoir été chargées une fois en ligne. L'API en tire 20 au hasard : hors ligne, la
    dernière série est reprise.
 5. iPhone et WebKit non essayés : stockage, effacement automatique et lecture restent à mesurer.
