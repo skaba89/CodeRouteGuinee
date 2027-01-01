@@ -17,6 +17,7 @@ import {
   getAccessToken,
   getRefreshToken,
   getCurrentUser,
+  isSessionRefused,
   isTokenExpired,
   loginUser,
   logoutUser,
@@ -85,6 +86,20 @@ function Loading() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Le serveur n'a pas confirmé l'identité : rien de protégé ne s'affiche, mais la session est gardée. */
+function ServerUnreachable({ onRetry, onLogout }: { onRetry: () => void; onLogout: () => void }) {
+  return (
+    <section className="screen access-denied" role="alert">
+      <h2>Pas de réseau</h2>
+      <p>Impossible de joindre le serveur. Votre session est conservée.</p>
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'center', marginTop: 20 }}>
+        <button type="button" className="btn-primary" onClick={onRetry}>Réessayer</button>
+        <button type="button" className="secondary-button" onClick={onLogout}>Se déconnecter</button>
+      </div>
+    </section>
   );
 }
 
@@ -275,6 +290,8 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [role, setRole] = useState<UserRole>('candidate');
   const [loading, setLoading] = useState(true);
+  const [unreachable, setUnreachable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const onHash = () => setRoute(getRouteFromHash());
@@ -290,16 +307,33 @@ export default function App() {
     if (!token && !refresh) { setLoading(false); goLoginUnlessPublic(); return; }
     if (token && isTokenExpired(token) && !refresh) { logoutUser(); setLoading(false); goLoginUnlessPublic(); return; }
 
-    const timeout = setTimeout(() => { setLoading(false); goLoginUnlessPublic(); }, 30_000);
+    // Une réponse tardive ne doit pas reconnecter quelqu'un qui s'est déconnecté entre-temps.
+    let current = true;
+    const timeout = setTimeout(() => { setUnreachable(true); setLoading(false); }, 30_000);
     getCurrentUser()
-      .then(u => { setCurrentUser(u); setRole(normalizeRole(u.role)); })
-      .catch(() => { logoutUser(); goLoginUnlessPublic(); })
-      .finally(() => { clearTimeout(timeout); setLoading(false); });
-    return () => clearTimeout(timeout);
-  }, []);
+      .then(u => {
+        if (!current || (!getAccessToken() && !getRefreshToken())) return;
+        setCurrentUser(u); setRole(normalizeRole(u.role)); setUnreachable(false);
+      })
+      .catch(error => {
+        if (!current) return;
+        if (isSessionRefused(error)) { logoutUser(); setUnreachable(false); goLoginUnlessPublic(); }
+        else setUnreachable(true);
+      })
+      .finally(() => { clearTimeout(timeout); if (current) setLoading(false); });
+    return () => { current = false; clearTimeout(timeout); };
+  }, [attempt]);
+
+  function retrySession() { setUnreachable(false); setLoading(true); setAttempt(n => n + 1); }
 
   useEffect(() => {
-    function onExpired() { setCurrentUser(null); setRole('candidate'); window.location.hash = '#/login'; }
+    if (!unreachable) return;
+    window.addEventListener('online', retrySession);
+    return () => window.removeEventListener('online', retrySession);
+  }, [unreachable]);
+
+  useEffect(() => {
+    function onExpired() { setUnreachable(false); setCurrentUser(null); setRole('candidate'); window.location.hash = '#/login'; }
     window.addEventListener('coderoute:session-expired', onExpired);
     return () => window.removeEventListener('coderoute:session-expired', onExpired);
   }, []);
@@ -315,6 +349,7 @@ export default function App() {
   function handleLogout() {
     clearCsrfToken(); logoutUser();
     if (TRAINING_PACKS_ENABLED) void purgePacks();
+    setUnreachable(false);
     setCurrentUser(null); setRole('candidate');
     window.location.hash = '#/login';
   }
@@ -336,6 +371,8 @@ export default function App() {
 
   if (loading) {
     page = <Loading />;
+  } else if (unreachable && !isLoggedIn) {
+    page = <ServerUnreachable onRetry={retrySession} onLogout={handleLogout} />;
   } else if (!isLoggedIn) {
     page = route === 'register' ? <RegisterPage onRegistered={handleRegistered} />
          : route === 'login' ? <LoginPage onLogin={handleLogin} />

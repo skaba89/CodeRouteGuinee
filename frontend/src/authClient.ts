@@ -1,4 +1,4 @@
-import { buildApiError } from './apiError';
+import { ApiError, buildApiError } from './apiError';
 
 function normalizeApiBaseUrl(value: string): string {
   return value.replace(/\/api\/v1\/?$/, '').replace(/\/$/, '');
@@ -72,11 +72,23 @@ export function getAuthHeaders(): HeadersInit {
 
 // ── Renouvellement automatique ─────────────────────────────────────────────
 
-let _refreshPromise: Promise<boolean> | null = null;
+type RefreshOutcome = 'renewed' | 'rejected' | 'unavailable';
 
-async function tryRefreshToken(): Promise<boolean> {
+let _refreshPromise: Promise<RefreshOutcome> | null = null;
+
+/** Le serveur a-t-il refusé la session ? Une panne (5xx), une attente (408) ou une limite (429) n'est pas un refus. */
+function isRefusal(status: number): boolean {
+  return status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
+/** Vrai seulement si le serveur a répondu et refusé : une coupure réseau ne met pas fin à la session. */
+export function isSessionRefused(error: unknown): boolean {
+  return error instanceof ApiError && isRefusal(error.status);
+}
+
+async function tryRefreshToken(): Promise<RefreshOutcome> {
   const refreshToken = getRefreshToken();
-  if (!refreshToken) return false;
+  if (!refreshToken) return 'rejected';
 
   try {
     const response = await fetch(`${API_BASE_URL}/api/v1/auth/refresh`, {
@@ -86,22 +98,22 @@ async function tryRefreshToken(): Promise<boolean> {
     });
 
     if (!response.ok) {
+      if (!isRefusal(response.status)) return 'unavailable';
       clearTokens();
-      return false;
+      return 'rejected';
     }
 
     const data: AuthToken = await response.json();
     setAccessToken(data.access_token);
     if (data.refresh_token) setRefreshToken(data.refresh_token);
-    return true;
+    return 'renewed';
   } catch {
-    clearTokens();
-    return false;
+    return 'unavailable';
   }
 }
 
 // Déduplique les appels de refresh simultanés — un seul fetch en parallèle
-async function refreshOnce(): Promise<boolean> {
+async function refreshOnce(): Promise<RefreshOutcome> {
   if (_refreshPromise) return _refreshPromise;
   _refreshPromise = tryRefreshToken().finally(() => { _refreshPromise = null; });
   return _refreshPromise;
@@ -151,7 +163,10 @@ async function fetchWithAuth(input: RequestInfo, init?: RequestInit): Promise<Re
 
   if (response.status === 401) {
     const refreshed = await refreshOnce();
-    if (refreshed) {
+    if (refreshed === 'unavailable') {
+      throw new ApiError(503, 'Connexion au serveur impossible. Vérifiez le réseau, puis réessayez.');
+    }
+    if (refreshed === 'renewed') {
       // Renouvellement réussi → rejouer la requête avec le nouveau token
       const retried = await fetch(input, {
         ...init,
