@@ -18,7 +18,10 @@ const PREFIX = 'cr-training-audio:';
 const MAX_BYTES = 60 * 1024 * 1024;
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
 const ROLES = ['question', 'A', 'B', 'C', 'D', 'E', 'F'];
-const MIMES = new Set(['audio/wav', 'audio/mpeg', 'audio/mp4', 'audio/ogg']);
+const MIMES = new Map([['wav', 'audio/wav'], ['mp3', 'audio/mpeg'], ['m4a', 'audio/mp4'], ['ogg', 'audio/ogg'], ['opus', 'audio/ogg']]);
+const SIGNING_KEYS = import.meta.env?.VITE_TRAINING_AUDIO_SIGNING_KEYS ?? '';
+const MIN_SIGNED_VERSION = import.meta.env?.VITE_TRAINING_AUDIO_MIN_SIGNED_VERSION ?? '1';
+const FLOOR_PREFIX = 'cr-training-version-floor:';
 const HASH = /^[0-9a-f]{64}$/;
 
 export type PackErrorCode =
@@ -57,8 +60,8 @@ function parsePack(raw: string, locale: string): Pack {
   const fail = () => { throw new PackError('invalid_pack'); };
   if (!hasExactly(value, ['schema_version', 'scope', 'pack_id', 'version', 'locale', 'synthetic', 'total_bytes', 'items'])
     || value.schema_version !== 1 || value.scope !== 'training_only' || value.locale !== locale
-    || typeof value.pack_id !== 'string' || typeof value.synthetic !== 'boolean'
-    || !Number.isInteger(value.version) || (value.version as number) < 1
+    || typeof value.pack_id !== 'string' || !/^[a-z0-9][a-z0-9-]{2,40}$/.test(value.pack_id) || typeof value.synthetic !== 'boolean'
+    || !Number.isSafeInteger(value.version) || (value.version as number) < 1
     || !Array.isArray(value.items) || !value.items.length || value.items.length > 500) return fail();
   const sizes = new Map<string, number>();
   const seen = new Set<string>();
@@ -71,13 +74,48 @@ function parsePack(raw: string, locale: string): Pack {
       if (!hasExactly(clip, ['role', 'path', 'sha256', 'bytes', 'mime']) || clip.role !== ROLES[index]
         || typeof clip.sha256 !== 'string' || !HASH.test(clip.sha256)
         || typeof clip.path !== 'string' || !new RegExp(`^${clip.sha256}\\.[a-z0-9]{3,4}$`).test(clip.path)
-        || typeof clip.mime !== 'string' || !MIMES.has(clip.mime)
-        || !Number.isInteger(clip.bytes) || (clip.bytes as number) < 1) return fail();
+        || typeof clip.mime !== 'string' || MIMES.get(clip.path.split('.').at(-1) ?? '') !== clip.mime
+        || !Number.isSafeInteger(clip.bytes) || (clip.bytes as number) < 1) return fail();
+      if (sizes.has(clip.path) && sizes.get(clip.path) !== clip.bytes) return fail();
       sizes.set(clip.path, clip.bytes as number);
     }
   }
-  if ([...sizes.values()].reduce((a, b) => a + b, 0) > MAX_BYTES) return fail();
+  const total = [...sizes.values()].reduce((a, b) => a + b, 0);
+  if (total > MAX_BYTES || value.total_bytes !== total) return fail();
   return value as unknown as Pack;
+}
+
+/** The keys are public trust anchors pinned at build time, never fetched with the pack.
+ * One active and one transition key are supported. Remove a revoked key in the next build.
+ */
+async function verifySignature(manifest: ArrayBuffer, signature: ArrayBuffer): Promise<void> {
+  const keys = SIGNING_KEYS.split(',').map(key => key.trim());
+  if (keys.length > 2 || keys.some(key => !HASH.test(key))
+    || new Set(keys).size !== keys.length || signature.byteLength !== 64) throw new PackError('invalid_pack');
+  try {
+    for (const hex of keys) {
+      const raw = new Uint8Array(32);
+      for (let i = 0; i < raw.length; i++) raw[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+      const key = await crypto.subtle.importKey('raw', raw, 'Ed25519', false, ['verify']);
+      if (await crypto.subtle.verify('Ed25519', key, signature, manifest)) return;
+    }
+  } catch { throw new PackError('unsupported'); }
+  throw new PackError('invalid_pack');
+}
+
+function requireFloor(locale: string, version: number, digest: string): void {
+  const min = Number(MIN_SIGNED_VERSION);
+  if (!/^[1-9][0-9]*$/.test(MIN_SIGNED_VERSION) || !Number.isSafeInteger(min)) throw new PackError('invalid_pack');
+  if (version < min) throw new PackError('older_version');
+  const value = localStorage.getItem(FLOOR_PREFIX + locale);
+  if (value === null) return;
+  let floor: unknown;
+  try { floor = JSON.parse(value); } catch { throw new PackError('invalid_pack'); }
+  if (!hasExactly(floor, ['version', 'digest']) || !Number.isSafeInteger(floor.version)
+    || (floor.version as number) < 1 || typeof floor.digest !== 'string' || !HASH.test(floor.digest))
+    throw new PackError('invalid_pack');
+  if (version < (floor.version as number) || (version === floor.version && digest !== floor.digest))
+    throw new PackError('older_version');
 }
 
 const pointerKey = (locale: string) => `${PREFIX}${locale}`;
@@ -99,7 +137,18 @@ async function readInstalled(locale: string): Promise<{ cache: Cache; pack: Pack
   const cache = await caches.open(name);
   const stored = await cache.match('/pack.json');
   if (!stored) return null;
-  try { return { cache, pack: parsePack(await stored.text(), locale) }; } catch { return null; }
+  try {
+    const manifest = await stored.arrayBuffer();
+    if (manifest.byteLength > MAX_MANIFEST_BYTES) return null;
+    const pack = parsePack(new TextDecoder('utf-8', { fatal: true }).decode(manifest), locale);
+    if (SIGNING_KEYS || !pack.synthetic) {
+      const sig = await cache.match('/pack.sig');
+      if (!sig) return null;
+      await verifySignature(manifest, await sig.arrayBuffer());
+      requireFloor(locale, pack.version, await sha256(manifest));
+    }
+    return { cache, pack };
+  } catch { return null; }
 }
 
 function summary(pack: Pack): InstalledPack {
@@ -136,12 +185,23 @@ export async function installPack(
   if (!response.headers.get('content-type')?.includes('json')) throw new PackError('not_available');
   const manifest = await bytesOf(response);
   if (manifest.byteLength > MAX_MANIFEST_BYTES) throw new PackError('invalid_pack');
-  const raw = new TextDecoder().decode(manifest);
+  let raw: string;
+  try { raw = new TextDecoder('utf-8', { fatal: true }).decode(manifest); }
+  catch { throw new PackError('invalid_pack'); }
   const pack = parsePack(raw, target);
+  const digest = await sha256(manifest);
+  let signature: ArrayBuffer | undefined;
+  if (SIGNING_KEYS || !pack.synthetic) {
+    // No trusted key means no real pack, even if its per-clip hashes match.
+    if (!SIGNING_KEYS) throw new PackError('invalid_pack');
+    signature = await bytesOf(await download(`${base}pack.sig`));
+    await verifySignature(manifest, signature);
+    requireFloor(target, pack.version, digest);
+  }
   const current = await readInstalled(target);
   if (current && pack.version < current.pack.version) throw new PackError('older_version');
 
-  const name = `${PREFIX}${target}:${await sha256(manifest)}`;
+  const name = `${PREFIX}${target}:${digest}`;
   const files = new Map(pack.items.flatMap(item => item.clips).map(clip => [clip.path, clip]));
   try {
     const estimate = await navigator.storage?.estimate?.();
@@ -160,9 +220,15 @@ export async function installPack(
       }
       onProgress(++done, files.size);
     }
-    await cache.put('/pack.json', new Response(raw, { headers: { 'content-type': 'application/json' } }));
+    await cache.put('/pack.json', new Response(manifest, { headers: { 'content-type': 'application/json' } }));
+    if (signature) await cache.put('/pack.sig', new Response(signature, { headers: { 'content-type': 'application/octet-stream' } }));
     // Déconnexion pendant le téléchargement : ne pas réactiver un pack purgé.
     if (signal?.aborted) { await caches.delete(name); throw new PackError('offline'); }
+    if (signature) {
+      // Recheck after awaits. The floor persists across logout, without user data.
+      requireFloor(target, pack.version, digest);
+      localStorage.setItem(FLOOR_PREFIX + target, JSON.stringify({ version: pack.version, digest }));
+    }
     localStorage.setItem(pointerKey(target), name);
   } catch (error) {
     if (error instanceof PackError) throw error;
@@ -186,7 +252,7 @@ export async function clipsFor(locale: Locale, text: string, options: string[]):
   const blobs: Blob[] = [];
   for (const clip of item.clips) {
     const data = await (await found.cache.match(`/${clip.path}`))?.arrayBuffer();
-    if (!data || (await sha256(data)) !== clip.sha256) throw new PackError('corrupt_file');
+    if (!data || data.byteLength !== clip.bytes || (await sha256(data)) !== clip.sha256) throw new PackError('corrupt_file');
     blobs.push(new Blob([data], { type: clip.mime }));
   }
   return blobs;
