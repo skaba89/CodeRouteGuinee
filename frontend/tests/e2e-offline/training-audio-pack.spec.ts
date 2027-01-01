@@ -247,7 +247,7 @@ test('recharger hors ligne garde la session sans montrer l’entraînement, puis
   await expect(page.getByRole('heading', { name: 'Pas de réseau' })).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
   await context.setOffline(false);
-  await expect(panel(page)).toContainText('1 question(s) audio, version 1.');
+  await expect(panel(page)).toContainText('1 question(s) audio, version 1.', { timeout: 15_000 });
 });
 
 for (const width of [360, 390, 768, 1440]) {

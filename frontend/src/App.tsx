@@ -304,11 +304,12 @@ export default function App() {
   useEffect(() => {
     const token = getAccessToken();
     const refresh = getRefreshToken();
-    if (!token && !refresh) { setLoading(false); goLoginUnlessPublic(); return; }
-    if (token && isTokenExpired(token) && !refresh) { logoutUser(); setLoading(false); goLoginUnlessPublic(); return; }
+    if (!token && !refresh) { setUnreachable(false); setLoading(false); goLoginUnlessPublic(); return; }
+    if (token && isTokenExpired(token) && !refresh) { logoutUser(); setUnreachable(false); setLoading(false); goLoginUnlessPublic(); return; }
 
     // Une réponse tardive ne doit pas reconnecter quelqu'un qui s'est déconnecté entre-temps.
     let current = true;
+    let retry: number | undefined;
     const timeout = setTimeout(() => { setUnreachable(true); setLoading(false); }, 30_000);
     getCurrentUser()
       .then(u => {
@@ -318,18 +319,23 @@ export default function App() {
       .catch(error => {
         if (!current) return;
         if (isSessionRefused(error)) { logoutUser(); setUnreachable(false); goLoginUnlessPublic(); }
-        else setUnreachable(true);
+        else {
+          setUnreachable(true);
+          // L'événement « online » arrive parfois avant que le réseau fonctionne vraiment.
+          retry = window.setTimeout(checkAgain, 10_000);
+        }
       })
       .finally(() => { clearTimeout(timeout); if (current) setLoading(false); });
-    return () => { current = false; clearTimeout(timeout); };
+    return () => { current = false; clearTimeout(timeout); clearTimeout(retry); };
   }, [attempt]);
 
-  function retrySession() { setUnreachable(false); setLoading(true); setAttempt(n => n + 1); }
+  function checkAgain() { setAttempt(n => n + 1); }
+  function retrySession() { setUnreachable(false); setLoading(true); checkAgain(); }
 
   useEffect(() => {
     if (!unreachable) return;
-    window.addEventListener('online', retrySession);
-    return () => window.removeEventListener('online', retrySession);
+    window.addEventListener('online', checkAgain);
+    return () => window.removeEventListener('online', checkAgain);
   }, [unreachable]);
 
   useEffect(() => {

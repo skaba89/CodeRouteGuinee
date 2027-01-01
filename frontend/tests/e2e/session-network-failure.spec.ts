@@ -50,6 +50,19 @@ test('le retour du réseau relance la vérification', async ({ page }) => {
   await expect(connected(page)).toBeVisible();
 });
 
+test('retour du réseau annoncé trop tôt : nouvel essai sans intervention', async ({ page }) => {
+  await signIn(page);
+  await cut(page, 'me');
+  await page.goto('/#/training');
+  await expect(unreachable(page)).toBeVisible();
+  const failed = page.waitForEvent('requestfailed', request => request.url().endsWith('/auth/me'));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await failed;
+  await expect(unreachable(page)).toBeVisible();
+  await answer(page, 'me', 200, USER);
+  await expect(connected(page)).toBeVisible({ timeout: 15_000 });
+});
+
 test('serveur en panne (503) : session gardée', async ({ page }) => {
   await signIn(page);
   await answer(page, 'me', 503);
