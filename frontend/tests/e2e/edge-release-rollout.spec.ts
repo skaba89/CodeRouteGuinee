@@ -128,7 +128,7 @@ test('super_admin can operate signed canary rollout and see attestations', async
   const panel = page.getByTestId('edge-release-panel');
   await expect(panel).toBeVisible();
   await expect(panel.getByText('Pilotage super-admin')).toBeVisible();
-  await expect(panel.getByText('edge-agent-0.3.1', { exact: true }).first()).toBeVisible();
+  await expect(panel.getByTestId(`edge-release-${releaseId}`).getByText('edge-agent-0.3.1', { exact: true })).toBeVisible();
   await expect(panel.getByText('Supply chain OK', { exact: true })).toBeVisible();
   await expect(panel.getByText('Gateway Ratoma', { exact: false })).toBeVisible();
 

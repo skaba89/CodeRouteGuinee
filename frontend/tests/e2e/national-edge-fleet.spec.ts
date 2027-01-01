@@ -125,7 +125,8 @@ test('DNTT admin sees national Edge health, backlog and rollout', async ({ page 
   const fleet = page.getByTestId('national-edge-fleet');
   await expect(fleet).toBeVisible();
   await expect(fleet.getByText('Flotte Center Edge — continuité nationale')).toBeVisible();
-  await expect(fleet.getByText('1/2')).toBeVisible();
+  // Centres sains et gateways en ligne affichent tous deux 1/2.
+  await expect(fleet.getByText('1/2', { exact: true })).toHaveCount(2);
   await expect(fleet.getByText('8', { exact: true }).first()).toBeVisible();
   await expect(fleet.getByText('edge-agent-0.2.0', { exact: false }).first()).toBeVisible();
   await expect(fleet.getByText('Centre Kindia')).toBeVisible();

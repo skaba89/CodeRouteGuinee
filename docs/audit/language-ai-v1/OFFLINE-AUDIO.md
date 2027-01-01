@@ -17,7 +17,9 @@ Pack servi par le même site sous `/training-audio/<locale>/`, format : `OFFLINE
 ## À régler avant toute activation
 
 1. **Aucune voix autorisée** pour les six langues à ce jour. Il n'existe aucun pack réel.
-2. **`nginx/nginx.prod.conf` contient `media-src 'none'`**, qui bloque tout son. Il faudra `media-src 'self' blob:`.
+2. **nginx (`docker-compose.prod.yml`) : corrigé dans le dépôt, non déployé.** Il interdisait tout son et
+   servait `sw.js` avec une CSP bloquante. Le déploiement VPS passe par Caddy, sans ce blocage. Un média
+   hébergé sur un autre domaine (`MEDIA_PUBLIC_BASE_URL`) devra être ajouté à `media-src`.
 3. **Recharger la page sans réseau interrompt l'entraînement** : la session est gardée, mais rien de
    protégé ne s'affiche avant que le serveur ait confirmé l'identité. L'entraînement revient avec le réseau.
 4. Les questions doivent avoir été chargées une fois en ligne. L'API en tire 20 au hasard : hors ligne, la
