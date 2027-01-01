@@ -34,18 +34,13 @@ pular.
 
 ## 3. Comment le système fonctionne
 
-Trois niveaux, avec repli automatique — **aucune question n'est jamais
-muette** :
+1. **Enregistrement dans la langue exacte** : joué automatiquement dès qu'il existe.
+2. **Enregistrement absent** : l'écran dit « Pas d'audio en … pour cette question ». Un bouton
+   « Écouter en français » lit la question avec la voix française du navigateur.
+3. **Texte en français** : toujours affiché.
 
-1. **Enregistrement par un locuteur natif** (le meilleur) — le candidat
-   entend sa vraie langue. C'est ce que ce guide permet de produire.
-2. **Synthèse vocale du navigateur** (repli automatique) — disponible
-   immédiatement, mais prononce le texte avec une voix française.
-3. **Texte affiché** — toujours présent.
-
-Le passage de l'un à l'autre est automatique : dès qu'un enregistrement
-existe pour une question dans la langue du candidat, il est joué. Sinon, la
-synthèse vocale prend le relais.
+Le français n'est jamais lu à la place d'une langue nationale sans que le candidat le demande :
+il pourrait croire entendre sa langue, ou ne pas comprendre qu'il manque un enregistrement.
 
 ---
 
@@ -118,8 +113,8 @@ Après intégration :
 1. Se connecter avec la langue concernée (ex. Pular).
 2. Lancer un entraînement ou un examen.
 3. La question doit être **lue par l'enregistrement natif**.
-4. Sur une question sans enregistrement, la synthèse vocale doit prendre le
-   relais (aucun silence).
+4. Sur une question sans enregistrement, l'écran doit dire que l'audio manque,
+   sans lire de français tant que le candidat n'appuie pas sur le bouton.
 
 ---
 
@@ -133,4 +128,4 @@ Après intégration :
 | 4 | Langues forestières (Kissi, Kpelle, Toma) | selon besoins régionaux |
 
 Chaque étape apporte une valeur immédiate : le système fonctionne avec des
-enregistrements partiels, en complétant par la synthèse vocale.
+enregistrements partiels : les questions sans audio le signalent.

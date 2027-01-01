@@ -21,8 +21,8 @@ import {
 
   getTrainingQuestions, type TrainingQuestion,
 } from '../api';
-import { isAudioLocale, speakFeedback, stop as stopAudio, speakQuestion, announceTrainingSummary } from '../audio';
-import { type Locale, getLocale } from '../i18n';
+import { isAudioLocale, speakFeedback, stop as stopAudio, announceTrainingSummary } from '../audio';
+import { SUPPORTED_LOCALES, type Locale, getLocale } from '../i18n';
 import { TRAINING_PACKS_ENABLED } from '../trainingAudioPack';
 import { TrainingPackPanel, TrainingQuestionAudio } from '../components/TrainingAudio';
 import { type AuthUser } from '../authClient';
@@ -181,14 +181,9 @@ export function TrainingPage() {
 
   const q = questions[qi];
 
-  // Lecture automatique de la question (comme à l'examen) : un candidat qui
-  // ne lit pas doit entendre la question sans avoir à chercher un bouton.
-  useEffect(() => {
-    if (mode === 'training' && audioEnabled && q) {
-      speakQuestion(q.text, q.options);
-    }
-    return () => { if (audioEnabled) stopAudio(); };
-  }, [qi, mode, audioEnabled, q]);
+  // Les questions d'entraînement n'ont pas d'enregistrement hors pack : on le dit, et le
+  // français s'écoute avec le bouton. Changer de question arrête toujours le son.
+  useEffect(() => () => { if (audioEnabled) stopAudio(); }, [qi, mode, audioEnabled]);
 
   // Annonce du bilan de session — sans cela, un non-lecteur ne sait pas
   // s'il progresse.
@@ -348,6 +343,11 @@ export function TrainingPage() {
             <p style={{ fontSize: 17, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.5, flex: 1, margin: 0 }}>{q.text}</p>
             {!packAudio && <PlayButton text={q.text} options={q.options} size={40} />}
           </div>
+          {audioEnabled && (
+            <p role="status" style={{ fontSize: 13, color: 'var(--ink2)', margin: '0 0 14px' }}>
+              Pas d’audio en {SUPPORTED_LOCALES.find(l => l.code === locale)?.label ?? locale} pour cette question.
+            </p>
+          )}
           {packAudio && <TrainingQuestionAudio locale={locale} text={q.text} options={q.options} />}
 
           <div style={{ display: 'grid', gap: 9 }}>
