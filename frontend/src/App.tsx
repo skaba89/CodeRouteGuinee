@@ -26,6 +26,7 @@ import { LocaleSwitcher } from './components/LocaleSwitcher';
 import { AudioToggle, LocaleAudioSwitcher } from './components/AudioButton';
 import { t, getLocale } from './i18n';
 import { announce, isAudioLocale } from './audio';
+import { TRAINING_PACKS_ENABLED, purgePacks } from './trainingAudioPack';
 import { AuthSessionProvider } from './authSession';
 import { OfflineBanner } from './components/OfflineBanner';
 import {
@@ -313,6 +314,7 @@ export default function App() {
 
   function handleLogout() {
     clearCsrfToken(); logoutUser();
+    if (TRAINING_PACKS_ENABLED) void purgePacks();
     setCurrentUser(null); setRole('candidate');
     window.location.hash = '#/login';
   }
