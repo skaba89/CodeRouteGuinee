@@ -17,6 +17,10 @@ async function openExam(page: Page, { locale, recorded = [], blocked = false, sl
     localStorage.setItem('cr-locale', locale);
     const log = { spoken: [] as string[], played: [] as string[], paused: [] as string[] };
     (window as any).audioLog = log;
+    // Sons réellement en cours. En développement, React monte chaque écran deux fois : le premier
+    // son est lancé puis coupé, seul ce décompte dit ce que le candidat entend.
+    const active = new Set<object>();
+    (window as any).activeSounds = () => active.size;
     window.speechSynthesis.speak = utterance => { log.spoken.push(utterance.text); };
     (window as any).Audio = class {
       constructor(readonly src: string) {}
@@ -25,8 +29,9 @@ async function openExam(page: Page, { locale, recorded = [], blocked = false, sl
         if (blocked && !(window as any).allowed) throw new DOMException('', 'NotAllowedError');
         if (!this.src.startsWith('https://audio.example.test/')) throw new DOMException('', 'NotSupportedError');
         log.played.push(this.src);
+        active.add(this);
       }
-      pause() { log.paused.push(this.src); }
+      pause() { log.paused.push(this.src); active.delete(this); }
     };
   }, { locale, blocked, slow });
   const json = (pattern: string, body: unknown) => page.route(pattern, route => route.fulfill({ json: body }));
@@ -51,6 +56,7 @@ async function openExam(page: Page, { locale, recorded = [], blocked = false, sl
 }
 
 const log = (page: Page) => page.evaluate(() => (window as any).audioLog as { spoken: string[]; played: string[]; paused: string[] });
+const activeSounds = (page: Page) => page.evaluate(() => (window as any).activeSounds() as number);
 const national = (page: Page) => page.getByTestId('national-question-audio');
 async function nextQuestion(page: Page) {
   await page.getByRole('button', { name: /Choix 1A/ }).click();
@@ -71,12 +77,13 @@ test('enregistrement : joué dans la langue demandée, arrêté à la question s
   await openExam(page, { locale: 'sus', recorded: [1] });
   const first = 'https://audio.example.test/sus/q-1.mp3';
   await expect(page.getByRole('button', { name: 'Écouter en Soussou' })).toBeVisible();
-  expect((await log(page)).played).toEqual([first]);
+  expect(new Set((await log(page)).played)).toEqual(new Set([first]));
+  expect(await activeSounds(page)).toBe(1);
   await nextQuestion(page);
   await expect(national(page)).toHaveText('Pas d’audio en Soussou pour cette question.');
   const after = await log(page);
-  expect(after.paused).toContain(first);
-  expect(after.played).toEqual([first]);
+  expect(await activeSounds(page)).toBe(0);
+  expect(new Set(after.played)).toEqual(new Set([first]));
   expect(after.spoken).toEqual([]);
 });
 
@@ -85,8 +92,9 @@ test('un enregistrement encore en chargement ne parle pas sur la question suivan
   await nextQuestion(page);
   await expect(national(page)).toHaveText('Pas d’audio en Soussou pour cette question.');
   const after = await log(page);
-  // Le son a pu finir de charger, mais il est mis en pause aussitôt.
-  expect(after.paused.filter(src => src.includes('q-1')).length).toBeGreaterThan(after.played.length);
+  // Le son finit de charger après le changement de question, mais il est coupé aussitôt.
+  await page.waitForTimeout(800);
+  expect(await activeSounds(page)).toBe(0);
   expect(after.spoken).toEqual([]);
 });
 
@@ -97,7 +105,7 @@ test('lecture automatique refusée par le navigateur : un appui suffit', async (
   expect((await log(page)).played).toEqual([]);
   await page.evaluate(() => { (window as any).allowed = true; });
   await listen.click();
-  await expect.poll(async () => (await log(page)).played).toHaveLength(1);
+  await expect.poll(() => activeSounds(page)).toBe(1);
   expect((await log(page)).spoken).toEqual([]);
 });
 
