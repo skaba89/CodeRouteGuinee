@@ -23,6 +23,8 @@ import {
 } from '../api';
 import { isAudioLocale, speakFeedback, stop as stopAudio, speakQuestion, announceTrainingSummary } from '../audio';
 import { type Locale, getLocale } from '../i18n';
+import { TRAINING_PACKS_ENABLED } from '../trainingAudioPack';
+import { TrainingPackPanel, TrainingQuestionAudio } from '../components/TrainingAudio';
 import { type AuthUser } from '../authClient';
 import { type UserRole } from '../auth';
 import { useAuthSession, canUseProtectedActions } from '../authSession';
@@ -89,7 +91,10 @@ export function TrainingPage() {
   // L'entraînement est le lieu où le candidat apprend SEUL : il doit être
   // pleinement audible dans les langues nationales.
   const locale = getLocale();
-  const audioEnabled = isAudioLocale(locale);
+  // Avec les packs, seule la langue exacte est lue : la voix française du navigateur ne
+  // remplace plus une langue nationale. Sans l'option, le comportement est inchangé.
+  const packAudio = TRAINING_PACKS_ENABLED && isAudioLocale(locale);
+  const audioEnabled = isAudioLocale(locale) && !packAudio;
 
   type TrainingQ = {
     index: number; category: string; category_label: string;
@@ -154,7 +159,7 @@ export function TrainingPage() {
     // Feedback audio : correct ou incorrect (avec explication pour les mauvaises réponses)
     const isCorrect = opt === questions[qi]?.correct_answer;
     const expl = questions[qi]?.explanation ?? '';
-    speakFeedback(isCorrect, expl);
+    if (!packAudio) speakFeedback(isCorrect, expl);
   }
 
   function next() {
@@ -206,7 +211,7 @@ export function TrainingPage() {
       </div>
 
       <div style={{ maxWidth: 700 }}>
-        <AudioModeBanner />
+        {packAudio ? <TrainingPackPanel locale={locale} /> : <AudioModeBanner />}
         {/* Sélecteur de catégorie */}
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="card-header"><span className="card-title"> Choisissez une catégorie</span></div>
@@ -341,8 +346,9 @@ export function TrainingPage() {
         <div className="card" style={{ marginBottom: 14 }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 18 }}>
             <p style={{ fontSize: 17, fontWeight: 700, color: 'var(--ink)', lineHeight: 1.5, flex: 1, margin: 0 }}>{q.text}</p>
-            <PlayButton text={q.text} options={q.options} size={40} />
+            {!packAudio && <PlayButton text={q.text} options={q.options} size={40} />}
           </div>
+          {packAudio && <TrainingQuestionAudio locale={locale} text={q.text} options={q.options} />}
 
           <div style={{ display: 'grid', gap: 9 }}>
             {q.options.map((opt, i) => {
