@@ -5,26 +5,31 @@ import { useEffect, useRef, useState } from 'react';
 import {
   getAudioEnabled, isAudioLocale, isTTSAvailable,
   playQuestionAudio, preloadVoices, setAudioEnabled, speak, speakQuestion, stop,
+  type QuestionAudioOutcome,
 } from '../audio';
 import { useLocale, SUPPORTED_LOCALES, type Locale } from '../i18n';
 
-// ── Bouton lecture question ────────────────────────────────────────
+// ── Lecture en français, à la demande ─────────────────────────────
 
 interface PlayButtonProps {
   text: string;
   options?: string[];
   size?: number;
   rate?: number;
-  /** ID de la question pour chercher un MP3 pré-enregistré */
-  questionId?: string;
-  /** Locale pour le fichier MP3 (/audio/{locale}/{questionId}.mp3) */
-  locale?: string;
 }
 
-export function PlayButton({ text, options = [], size = 36, rate, questionId, locale }: PlayButtonProps) {
+/** Voix française du navigateur. En langue nationale, le bouton dit « français » en toutes lettres. */
+export function PlayButton({ text, options = [], size = 36, rate }: PlayButtonProps) {
+  const { locale } = useLocale();
   const [playing, setPlaying] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  const national = isAudioLocale(locale);
+
+  // Question suivante : le bouton ne doit pas rester en « arrêter ».
+  useEffect(() => () => { window.clearTimeout(timer.current); setPlaying(false); }, [text]);
 
   function handleClick() {
+    window.clearTimeout(timer.current);
     if (playing) {
       stop();
       setPlaying(false);
@@ -32,15 +37,7 @@ export function PlayButton({ text, options = [], size = 36, rate, questionId, lo
     }
     setPlaying(true);
     const ms = Math.max(4000, (text.length + options.join('').length) * 75);
-    setTimeout(() => setPlaying(false), ms);
-
-    // Priorité 1 : MP3 pré-enregistré si questionId + locale fournis
-    if (questionId && locale) {
-      playQuestionAudio(questionId, locale as import('../i18n').Locale, text, options)
-        .catch(() => {});
-      return;
-    }
-    // Priorité 2 : TTS (fallback universel)
+    timer.current = window.setTimeout(() => setPlaying(false), ms);
     if (options.length > 0) {
       speakQuestion(text, options, { rate });
     } else {
@@ -50,15 +47,17 @@ export function PlayButton({ text, options = [], size = 36, rate, questionId, lo
 
   if (!isTTSAvailable()) return null;
 
+  const label = playing ? 'Arrêter la lecture' : national ? 'Écouter en français' : 'Écouter la question';
   return (
     <button
       type="button"
       onClick={handleClick}
-      aria-label={playing ? 'Arrêter la lecture' : 'Écouter la question'}
-      title={playing ? 'Arrêter' : 'Écouter'}
+      aria-label={label}
+      title={label}
       style={{
-        width: size, height: size,
-        borderRadius: '50%',
+        width: national ? 'auto' : size, height: size,
+        padding: national ? '0 12px' : undefined, gap: 6,
+        borderRadius: national ? size / 2 : '50%',
         border: `1.5px solid ${playing ? 'var(--blue)' : 'var(--border)'}`,
         background: playing ? 'var(--blue-l)' : 'transparent',
         color: playing ? 'var(--blue)' : 'var(--muted)',
@@ -70,7 +69,40 @@ export function PlayButton({ text, options = [], size = 36, rate, questionId, lo
       }}
     >
       {playing ? '⏹' : '🔊'}
+      {national && <span style={{ fontSize: 12 }}>{playing ? 'Arrêter' : 'Écouter en français'}</span>}
     </button>
+  );
+}
+
+// ── Enregistrement de la question en langue nationale ─────────────
+
+const languageLabel = (locale: Locale) => SUPPORTED_LOCALES.find(l => l.code === locale)?.label ?? locale;
+
+/** Joue l'enregistrement exact à l'arrivée sur la question, ou dit clairement qu'il manque. */
+export function NationalQuestionAudio({ questionId, audioUrl }: { questionId: string; audioUrl?: string | null }) {
+  const { locale } = useLocale();
+  const [outcome, setOutcome] = useState<QuestionAudioOutcome | null>(null);
+  const national = isAudioLocale(locale);
+
+  useEffect(() => {
+    if (!national) return;
+    let current = true;
+    setOutcome(null);
+    void playQuestionAudio(questionId, locale, audioUrl).then(value => { if (current) setOutcome(value); });
+    return () => { current = false; stop(); };
+  }, [questionId, locale, audioUrl, national]);
+
+  if (!national) return null;
+  return (
+    <div data-testid="national-question-audio" role="status" style={{ fontSize: 13, color: 'var(--ink2)', marginBottom: 14 }}>
+      {outcome === 'missing' && `Pas d’audio en ${languageLabel(locale)} pour cette question.`}
+      {outcome !== null && outcome !== 'missing' && (
+        <button type="button" className="secondary-button btn-sm"
+          onClick={() => { void playQuestionAudio(questionId, locale, audioUrl).then(setOutcome); }}>
+          🔊 Écouter en {languageLabel(locale)}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -151,8 +183,8 @@ export function AudioModeBanner() {
         </strong>
         <span style={{ color: 'var(--ink2)', fontSize: 12 }}>
           {ttsOk
-            ? 'Appuyez sur 🔊 pour écouter chaque question et ses réponses à voix haute.'
-            : 'Audio non disponible sur ce navigateur. Questions affichées en français.'}
+            ? 'Les questions enregistrées dans votre langue sont lues automatiquement. Sinon, appuyez sur « Écouter en français ».'
+            : 'Voix française non disponible sur ce navigateur. Questions affichées en français.'}
         </span>
       </div>
       {ttsOk && <AudioToggle />}

@@ -32,8 +32,8 @@ def resolve_question_content(question: Any, lang: str | None) -> dict:
         une grande part de la population PARLE ces langues sans les LIRE.
 
     Un candidat pular voit donc la question en français et l'ENTEND en
-    pular. Si aucun enregistrement n'existe, le client retombe sur la
-    synthèse vocale : aucune question n'est jamais muette.
+    pular. Si aucun enregistrement n'existe, le client le signale et
+    propose d'écouter le français, sans le lire de lui-même.
     """
     # Le texte de référence (français) est toujours celui qui est affiché.
     base_options = question.options

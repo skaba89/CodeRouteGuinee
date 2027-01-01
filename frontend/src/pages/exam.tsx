@@ -13,10 +13,10 @@ import {
 } from '../api';
 import type { ExamQuestion, ExamThemeResult } from '../api';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { isAudioLocale, speakFeedback, stop as stopAudio, playQuestionAudio, announceResult, announceInstructions } from '../audio';
-import { AudioModeBanner, LocaleAudioSwitcher, PlayButton } from '../components/AudioButton';
+import { isAudioLocale, speakFeedback, stop as stopAudio, announceResult, announceInstructions } from '../audio';
+import { AudioModeBanner, LocaleAudioSwitcher, NationalQuestionAudio, PlayButton } from '../components/AudioButton';
 import { type AuthUser } from '../authClient';
-import { type Locale } from '../i18n';
+import { type Locale, useLocale } from '../i18n';
 import { useAuthSession, canUseProtectedActions } from '../authSession';
 import { IconArrowLeft, IconArrowRight, IconCheck, IconClock, IconTarget, IconFileCheck, IconClipboard, IconAlertTriangle } from '../icons';
 import { DEMO_QUESTIONS, type ExamQuestionData } from './examQuestions';
@@ -193,7 +193,10 @@ const CATEGORY_BG: Record<string, string> = {
   'Premiers secours': '#FCE7F3', 'Feux tricolores': '#FEF3C7',
 };
 
-export function ExamPage({ locale }: Props) {
+export function ExamPage({ locale: requestedLocale }: Props) {
+  // La page est montée sans langue : sans cette valeur, l'audio du candidat n'était jamais demandé.
+  const { locale: currentLocale } = useLocale();
+  const locale = requestedLocale ?? currentLocale;
   const { currentUser } = useAuthSession();
   const isAuth = Boolean(currentUser);
   const canUseApi = canUseProtectedActions(currentUser, false, ['candidate','center','admin','super_admin']);
@@ -368,12 +371,8 @@ export function ExamPage({ locale }: Props) {
     void finalizeTimedOutExam(attemptId);
   }, [attemptId, phase, remainingSeconds]);
 
-  useEffect(() => {
-    if (phase === 'running' && audioEnabled && q) {
-      void playQuestionAudio(q.id, locale as Locale, q.text, q.options, q.audioUrl);
-    }
-    return () => { if (audioEnabled) stopAudio(); };
-  }, [idx, phase, audioEnabled, locale, q]);
+  // Aucun son d'une question ne continue sur la suivante, ni après la fin.
+  useEffect(() => () => { if (audioEnabled) stopAudio(); }, [idx, phase, audioEnabled]);
 
   useEffect(() => {
     if (phase === 'done' && result && audioEnabled) {
@@ -811,6 +810,7 @@ export function ExamPage({ locale }: Props) {
           <div>
             <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: '.09em', marginBottom: 10 }}>Question {idx + 1}</div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 18 }}><p style={{ fontSize: 17, fontWeight: 600, color: 'var(--ink)', lineHeight: 1.6, flex: 1 }}>{q?.text}</p><PlayButton text={q?.text ?? ''} options={q?.options ?? []} size={36}/></div>
+            {q && <NationalQuestionAudio questionId={q.id} audioUrl={q.audioUrl} />}
 
             <div style={{ display: 'grid', gap: 9 }}>
               {q?.options.map((opt, optionIndex) => {
