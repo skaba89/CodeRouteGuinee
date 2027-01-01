@@ -32,7 +32,7 @@ Vérifier la couverture à tout moment :
 
     python scripts/import_audio.py --report
 
-Les questions sans enregistrement utilisent la synthèse vocale du
-navigateur (repli automatique) — aucune question n'est jamais muette.
+Une question sans enregistrement le signale à l'écran. Le français s'écoute
+alors avec un bouton, jamais automatiquement.
 
 Voir `docs/audio_langues_nationales.md` pour le guide complet.

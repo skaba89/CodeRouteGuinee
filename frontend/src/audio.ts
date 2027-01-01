@@ -10,16 +10,12 @@
  *       • navigation (suivante, précédente, soumettre)
  *
  * Implémentation :
- *   Niveau 1 — Web Speech API (SpeechSynthesis) : disponible sur 95% des mobiles Android.
- *              Utilise la voix "fr-FR" comme base (les langues nationales
- *              n'ont pas de voix dédiées dans les navigateurs actuels).
- *              Le texte lu est la VERSION FRANÇAISE — l'utilisateur entend le français
- *              prononcé, mais l'UI affiche l'identification dans sa langue nationale.
+ *   Questions : seul un enregistrement dans la langue exacte est joué automatiquement.
+ *              S'il manque, on l'affiche. La voix française du navigateur n'est lue qu'à
+ *              la demande, par un bouton qui annonce « français ».
  *
- *   Niveau 2 — Fichiers audio pré-enregistrés (futur Phase 2) :
- *              Quand des locuteurs natifs enregistrent les questions,
- *              remplacer speak() par playAudioFile(questionId, locale).
- *              Structure prévue : /audio/{locale}/{question_id}.mp3
+ *   Interface (consignes, résultat, navigation) : voix française du navigateur, car
+ *              l'interface est en français.
  *
  * Choix de conception :
  *   Les langues nationales de Guinée (Pular, Malinké, Soussou, Kissi, Kpelle, Toma)
@@ -45,6 +41,9 @@ export function isAudioLocale(locale?: Locale): boolean {
 
 let _utterance: SpeechSynthesisUtterance | null = null;
 let _enabled = true;
+let _player: HTMLAudioElement | null = null;
+// Augmente à chaque arrêt : une lecture lancée avant ne peut plus démarrer après.
+let _generation = 0;
 
 /** Vérifie si la synthèse vocale est disponible sur ce navigateur */
 export function isTTSAvailable(): boolean {
@@ -81,12 +80,12 @@ export function speak(
   const { rate = 0.85, priority = false, onEnd } = options;
 
   // Interrompre la lecture en cours si prioritaire
-  if (priority || window.speechSynthesis.speaking) {
-    window.speechSynthesis.cancel();
-  }
+  if (priority || window.speechSynthesis.speaking) stop();
+  const run = _generation;
 
   // Petit délai pour laisser cancel() prendre effet
   setTimeout(() => {
+    if (run !== _generation) return;
     const utt = new SpeechSynthesisUtterance(text);
 
     // Utiliser une voix française disponible
@@ -110,8 +109,11 @@ export function speak(
 
 /** Arrête la lecture en cours */
 export function stop(): void {
+  _generation++;
   if (isTTSAvailable()) window.speechSynthesis.cancel();
   _utterance = null;
+  _player?.pause();
+  _player = null;
 }
 
 /** Lit une question complète : texte + options (séquentiellement) */
@@ -171,49 +173,43 @@ export function preloadVoices(): Promise<void> {
 
 // ── Audio pré-enregistré (Phase 2) ───────────────────────────────
 
+export type QuestionAudioOutcome = 'playing' | 'blocked' | 'missing' | 'stopped';
+
 /**
- * Joue l'enregistrement d'une question par un locuteur natif, avec repli
- * automatique sur la synthèse vocale.
+ * Joue l'enregistrement d'une question dans la langue demandée, et rien d'autre.
  *
- * Deux sources possibles, dans l'ordre :
- *   1. audioUrl fourni par le backend (traduction : translations[locale].audio_url).
- *      Permet d'héberger les enregistrements n'importe où (Cloudinary, CDN…).
- *   2. Convention de chemin : /audio/{locale}/{questionId}.mp3
+ * Sources, dans l'ordre :
+ *   1. audioUrl fourni par le backend (translations[locale].audio_url) ;
+ *   2. convention de chemin : /audio/{locale}/{questionId}.mp3.
  *
- * Si aucun enregistrement n'est disponible ou lisible, on retombe sur la
- * synthèse vocale : aucune question n'est jamais muette.
- *
- * Entendre sa VRAIE langue (et non du français prononcé) est déterminant
- * pour les candidats qui parlent Pular, Malinké ou Soussou sans les lire.
+ * Aucun repli : lire du français à la place ferait croire au candidat qu'il entend sa
+ * langue. « blocked » : le navigateur exige un appui avant toute lecture.
  */
 export async function playQuestionAudio(
   questionId: string,
   locale: Locale,
-  fallbackText: string,
-  fallbackOptions: string[],
   audioUrl?: string | null,
-): Promise<void> {
-  if (!_enabled) return;
-  stop(); // couper une synthèse vocale en cours
+): Promise<QuestionAudioOutcome> {
+  stop();
+  if (!_enabled) return 'stopped';
+  const run = _generation;
 
-  const candidates = [
-    audioUrl || null,                          // 1. URL fournie par le backend
-    `/audio/${locale}/${questionId}.mp3`,      // 2. convention de chemin
-  ].filter(Boolean) as string[];
-
-  for (const url of candidates) {
+  for (const url of [audioUrl, `/audio/${locale}/${questionId}.mp3`]) {
+    if (!url) continue;
+    const audio = new Audio(url);
+    _player = audio;
     try {
-      const audio = new Audio(url);
-      // play() rejette si le fichier est absent/illisible → on essaie le suivant
       await audio.play();
-      return;
-    } catch {
-      // Source indisponible → candidat suivant
+      // La question a changé pendant le chargement : ne pas parler par-dessus la suivante.
+      if (run !== _generation) { audio.pause(); return 'stopped'; }
+      return 'playing';
+    } catch (error) {
+      if (run !== _generation) return 'stopped';
+      if (error instanceof DOMException && error.name === 'NotAllowedError') return 'blocked';
     }
   }
-
-  // Repli final : synthèse vocale
-  speakQuestion(fallbackText, fallbackOptions);
+  _player = null;
+  return 'missing';
 }
 
 // ── Initialisation ────────────────────────────────────────────────
@@ -241,10 +237,15 @@ export async function announce(text: string, audioUrl?: string | null): Promise<
   stop();
 
   if (audioUrl) {
+    const audio = new Audio(audioUrl);
+    _player = audio;
+    const run = _generation;
     try {
-      await new Audio(audioUrl).play();
+      await audio.play();
+      if (run !== _generation) audio.pause();
       return;  // enregistrement natif joué
     } catch {
+      if (run !== _generation) return;
       // fichier absent/illisible → repli synthèse vocale
     }
   }
