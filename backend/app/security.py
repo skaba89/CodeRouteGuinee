@@ -1,6 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError
 from passlib.context import CryptContext
 
 from app.core.config import get_settings
@@ -54,7 +55,7 @@ def decode_access_token(token: str) -> dict | None:
         if payload.get("type") not in ("access", None):
             return None
         return payload
-    except JWTError:
+    except PyJWTError:
         return None
 
 
@@ -64,7 +65,7 @@ def decode_2fa_challenge_token(token: str) -> dict | None:
         if payload.get("type") != "2fa_challenge" or not payload.get("sub"):
             return None
         return payload
-    except JWTError:
+    except PyJWTError:
         return None
 
 
@@ -74,5 +75,5 @@ def decode_refresh_token(token: str) -> dict | None:
         if payload.get("type") != "refresh":
             return None
         return payload
-    except JWTError:
+    except PyJWTError:
         return None
