@@ -302,7 +302,7 @@ test.describe('Examen officiel — résilience runtime', () => {
     await expect(page.getByText(/Réseau instable — copie locale conservée/)).toBeVisible();
 
     await page.getByRole('button', { name: /Suivante/ }).click();
-    await page.getByRole('button', { name: /^STOP$/ }).click();
+    await page.getByRole('button', { name: /STOP$/ }).click();
     await expect(page.getByText('● Réponses sauvegardées')).toBeVisible();
     expect(saveAttempt).toBe(2);
   });
@@ -328,7 +328,7 @@ test.describe('Examen officiel — résilience runtime', () => {
     await expect.poll(() => autosaveCalls).toBe(1);
 
     await page.getByRole('button', { name: /Suivante/ }).click();
-    await page.getByRole('button', { name: /^STOP$/ }).click();
+    await page.getByRole('button', { name: /STOP$/ }).click();
     await page.waitForTimeout(120);
     expect(autosaveCalls).toBe(1);
 
@@ -363,7 +363,7 @@ test.describe('Examen officiel — résilience runtime', () => {
     await openOfficialExam(page);
     await page.getByRole('button', { name: /Le véhicule blanc/ }).click();
     await page.getByRole('button', { name: /Suivante/ }).click();
-    await page.getByRole('button', { name: /^STOP$/ }).click();
+    await page.getByRole('button', { name: /STOP$/ }).click();
     await expect(page.getByText('● Réponses sauvegardées')).toBeVisible();
 
     const submit = page.getByRole('button', { name: "Soumettre l'examen" });
@@ -372,7 +372,7 @@ test.describe('Examen officiel — résilience runtime', () => {
       element.click();
     });
 
-    await expect(page.getByText('ADMIS')).toBeVisible();
+    await expect(page.getByText('ADMIS', { exact: true })).toBeVisible();
     expect(submits).toBe(1);
   });
 
@@ -397,7 +397,7 @@ test.describe('Examen officiel — résilience runtime', () => {
 
     await openOfficialExam(page);
 
-    await expect(page.getByText('ADMIS')).toBeVisible();
+    await expect(page.getByText('ADMIS', { exact: true })).toBeVisible();
     expect(timeoutSubmits).toBe(1);
     await expect(page.getByText(/Explication de test/)).toBeVisible();
   });
