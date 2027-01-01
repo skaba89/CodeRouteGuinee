@@ -1,0 +1,38 @@
+name: Training Media Scripts CI
+
+# Outils audio d'entraînement, avec FFmpeg réel. Aucun média officiel, aucune publication.
+on:
+  pull_request:
+    paths:
+      - 'scripts/*training*'
+      - 'scripts/*media_quality_audit.py'
+      - '.github/workflows/training-media-scripts-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: training-media-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install FFmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Run every media test, none skipped
+        shell: bash
+        run: |
+          for pattern in 'test_training_*.py' 'test_media_quality_audit.py'; do
+            python -m unittest discover -v -s scripts -p "$pattern" 2>&1 | tee result.txt
+            if grep -qE 'skipped' result.txt; then
+              echo "::error::Un test FFmpeg a été ignoré."
+              exit 1
+            fi
+          done
